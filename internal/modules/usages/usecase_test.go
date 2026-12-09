@@ -62,12 +62,15 @@ func TestUsageUseCase_Create_PropagatesRepositoryError(t *testing.T) {
 	}
 }
 
-func TestUsageUseCase_List_TrimsSubscriberFilter(t *testing.T) {
+func TestUsageUseCase_List_ForwardsFilterAndOffset(t *testing.T) {
 	want := usages.Usage{SubscriberID: "SUB01", CallMinutes: 20}
-	repo := &usageRepoStub{records: []usages.Usage{want}}
-	records, err := usages.NewUseCase(repo).List(t.Context(), " SUB01 ")
-	if err != nil || repo.listFilter != "SUB01" || len(records) != 1 || records[0] != want {
-		t.Fatalf("filter = %q, records = %v, err = %v", repo.listFilter, records, err)
+	repo := &usageRepoStub{records: []usages.Usage{want}, total: 3}
+	records, total, err := usages.NewUseCase(repo).List(t.Context(), " SUB01 ", 2, 2)
+	if err != nil || total != 3 || len(records) != 1 || records[0] != want {
+		t.Fatalf("records = %v, total = %d, err = %v", records, total, err)
+	}
+	if repo.listFilter != "SUB01" || repo.listOffset != 2 || repo.listLimit != 2 {
+		t.Fatalf("filter = %q, offset = %d, limit = %d", repo.listFilter, repo.listOffset, repo.listLimit)
 	}
 }
 
@@ -76,7 +79,10 @@ type usageRepoStub struct {
 	saved       usages.Usage
 	createErr   error
 	listFilter  string
+	listOffset  int
+	listLimit   int
 	records     []usages.Usage
+	total       int
 }
 
 func (r *usageRepoStub) Create(_ context.Context, record usages.Usage) error {
@@ -85,7 +91,9 @@ func (r *usageRepoStub) Create(_ context.Context, record usages.Usage) error {
 	return r.createErr
 }
 
-func (r *usageRepoStub) List(_ context.Context, subscriberID string) ([]usages.Usage, error) {
+func (r *usageRepoStub) List(_ context.Context, subscriberID string, offset, limit int) ([]usages.Usage, int, error) {
 	r.listFilter = subscriberID
-	return r.records, nil
+	r.listOffset = offset
+	r.listLimit = limit
+	return r.records, r.total, nil
 }

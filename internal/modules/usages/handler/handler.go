@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"pmt-technical/internal/modules/usages"
+	"pmt-technical/internal/pagination"
 )
 
 type Handler struct {
@@ -43,7 +44,17 @@ func (h *Handler) Create(c *gin.Context) {
 }
 
 func (h *Handler) List(c *gin.Context) {
-	records, err := h.useCase.List(c.Request.Context(), c.Query("subscriberId"))
+	query := ListUsagesQuery{Page: pagination.DefaultPage, Limit: pagination.DefaultLimit}
+	if err := c.ShouldBindQuery(&query); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "page and limit must be integers"})
+		return
+	}
+
+	records, total, err := h.useCase.List(c.Request.Context(), query.SubscriberID, query.Page, query.Limit)
+	if errors.Is(err, pagination.ErrInvalid) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not retrieve usages"})
 		return
@@ -53,5 +64,10 @@ func (h *Handler) List(c *gin.Context) {
 	for _, record := range records {
 		items = append(items, newUsageResponse(record))
 	}
-	c.JSON(http.StatusOK, ListUsagesResponse{Items: items})
+	c.JSON(http.StatusOK, ListUsagesResponse{
+		Items: items,
+		Page:  query.Page,
+		Limit: query.Limit,
+		Total: total,
+	})
 }

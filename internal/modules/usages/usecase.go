@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"pmt-technical/internal/pagination"
 )
 
 type UseCase struct {
@@ -31,6 +33,10 @@ func (u *UseCase) Create(ctx context.Context, record Usage) (Usage, error) {
 	return record, nil
 }
 
-func (u *UseCase) List(ctx context.Context, subscriberID string) ([]Usage, error) {
-	return u.repo.List(ctx, strings.TrimSpace(subscriberID))
+func (u *UseCase) List(ctx context.Context, subscriberID string, page, limit int) ([]Usage, int, error) {
+	offset, err := pagination.Offset(page, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	return u.repo.List(ctx, strings.TrimSpace(subscriberID), offset, limit)
 }

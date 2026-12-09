@@ -37,11 +37,12 @@ func TestUsageHTTP_CreateThenList(t *testing.T) {
 	}
 
 	all := listUsage(t, router, "/usages")
-	if len(all) != 2 || all[0]["subscriberId"] != "SUB01" || !reflect.DeepEqual(all[1], created) {
+	if all.Page != 1 || all.Limit != 10 || all.Total != 2 || len(all.Items) != 2 ||
+		all.Items[0]["subscriberId"] != "SUB01" || !reflect.DeepEqual(all.Items[1], created) {
 		t.Fatalf("expected the seed record followed by the created record, got %v", all)
 	}
 	filtered := listUsage(t, router, "/usages?subscriberId=SUB02")
-	if len(filtered) != 1 || !reflect.DeepEqual(filtered[0], created) {
+	if filtered.Total != 1 || len(filtered.Items) != 1 || !reflect.DeepEqual(filtered.Items[0], created) {
 		t.Fatalf("expected only the created record, got %v", filtered)
 	}
 }
@@ -61,9 +62,45 @@ func TestUsageHTTP_Create_RejectsInvalidRequests(t *testing.T) {
 			requestUsage(t, router, http.MethodPost, "/usages", tc.body, http.StatusBadRequest)
 		})
 	}
-	if items := listUsage(t, router, "/usages"); items == nil || len(items) != 0 {
+	if items := listUsage(t, router, "/usages").Items; items == nil || len(items) != 0 {
 		t.Fatalf("expected a JSON empty array after rejected requests, got %#v", items)
 	}
+}
+
+func TestUsageHTTP_List_Pagination(t *testing.T) {
+	router := newUsageRouter([]usages.Usage{
+		{SubscriberID: "SUB01", CallMinutes: 1},
+		{SubscriberID: "SUB02", CallMinutes: 2},
+		{SubscriberID: "SUB01", CallMinutes: 3},
+		{SubscriberID: "SUB02", CallMinutes: 4},
+		{SubscriberID: "SUB01", CallMinutes: 5},
+	})
+	for _, tc := range []struct {
+		name    string
+		path    string
+		page    int
+		total   int
+		minutes []int
+	}{
+		{"all records", "/usages?page=2&limit=2", 2, 5, []int{3, 4}},
+		{"filter before paging", "/usages?subscriberId=SUB01&page=2&limit=2", 2, 3, []int{5}},
+		{"page past end", "/usages?subscriberId=SUB01&page=3&limit=2", 3, 3, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := listUsage(t, router, tc.path)
+			if got.Page != tc.page || got.Limit != 2 || got.Total != tc.total ||
+				got.Items == nil || len(got.Items) != len(tc.minutes) {
+				t.Fatalf("unexpected page: %+v", got)
+			}
+			for i, minutes := range tc.minutes {
+				if got.Items[i]["callMinutes"] != float64(minutes) {
+					t.Fatalf("item %d: want %d call minutes, got %v", i, minutes, got.Items[i])
+				}
+			}
+		})
+	}
+	requestUsage(t, router, http.MethodGet, "/usages?limit=101", "", http.StatusBadRequest)
+	requestUsage(t, router, http.MethodGet, "/usages?page=bad", "", http.StatusBadRequest)
 }
 
 func newUsageRouter(initial []usages.Usage) http.Handler {
@@ -73,16 +110,21 @@ func newUsageRouter(initial []usages.Usage) http.Handler {
 	return router
 }
 
-func listUsage(t *testing.T, router http.Handler, path string) []map[string]any {
+type usagePage struct {
+	Items []map[string]any `json:"items"`
+	Page  int              `json:"page"`
+	Limit int              `json:"limit"`
+	Total int              `json:"total"`
+}
+
+func listUsage(t *testing.T, router http.Handler, path string) usagePage {
 	t.Helper()
 	response := requestUsage(t, router, http.MethodGet, path, "", http.StatusOK)
-	var result struct {
-		Items []map[string]any `json:"items"`
-	}
+	var result usagePage
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	return result.Items
+	return result
 }
 
 func requestUsage(t *testing.T, router http.Handler, method, path, body string, status int) *httptest.ResponseRecorder {

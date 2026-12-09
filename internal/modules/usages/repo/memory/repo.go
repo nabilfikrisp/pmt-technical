@@ -24,19 +24,27 @@ func (r *Repository) Create(_ context.Context, record usages.Usage) error {
 	return nil
 }
 
-func (r *Repository) List(_ context.Context, subscriberID string) ([]usages.Usage, error) {
+func (r *Repository) List(_ context.Context, subscriberID string, offset, limit int) ([]usages.Usage, int, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
 	if subscriberID == "" {
-		return slices.Clone(r.records), nil
+		total := len(r.records)
+		start := min(offset, total)
+		end := start + min(limit, total-start)
+		return slices.Clone(r.records[start:end]), total, nil
 	}
 
 	var records []usages.Usage
+	total := 0
 	for _, record := range r.records {
-		if record.SubscriberID == subscriberID {
+		if record.SubscriberID != subscriberID {
+			continue
+		}
+		if total >= offset && len(records) < limit {
 			records = append(records, record)
 		}
+		total++
 	}
-	return records, nil
+	return records, total, nil
 }

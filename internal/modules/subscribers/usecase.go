@@ -2,7 +2,8 @@ package subscribers
 
 import (
 	"context"
-	"math"
+
+	"pmt-technical/internal/pagination"
 )
 
 type UseCase struct {
@@ -18,13 +19,9 @@ func (u *UseCase) GetByID(ctx context.Context, id string) (Subscriber, error) {
 }
 
 func (u *UseCase) GetAll(ctx context.Context, page, limit int) ([]Subscriber, int, error) {
-	if page < 1 || limit < 1 || limit > 100 {
-		return nil, 0, ErrInvalidPagination
-	}
-
-	offset := math.MaxInt
-	if page-1 <= math.MaxInt/limit {
-		offset = (page - 1) * limit
+	offset, err := pagination.Offset(page, limit)
+	if err != nil {
+		return nil, 0, err
 	}
 	return u.repo.GetAll(ctx, offset, limit)
 }

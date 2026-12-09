@@ -38,8 +38,17 @@ type UsageResponse struct {
 	Timestamp    time.Time `json:"timestamp"`
 }
 
+type ListUsagesQuery struct {
+	SubscriberID string `form:"subscriberId"`
+	Page         int    `form:"page"`
+	Limit        int    `form:"limit"`
+}
+
 type ListUsagesResponse struct {
 	Items []UsageResponse `json:"items"`
+	Page  int             `json:"page"`
+	Limit int             `json:"limit"`
+	Total int             `json:"total"`
 }
 
 func newUsageResponse(record usages.Usage) UsageResponse {

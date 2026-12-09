@@ -1,6 +1,10 @@
 package subscribers
 
-import "errors"
+import (
+	"errors"
+
+	"pmt-technical/internal/pagination"
+)
 
 var ErrSubscriberNotFound = errors.New("subscriber not found")
-var ErrInvalidPagination = errors.New("page must be at least 1 and limit must be between 1 and 100")
+var ErrInvalidPagination = pagination.ErrInvalid

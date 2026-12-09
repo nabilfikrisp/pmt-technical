@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"pmt-technical/internal/modules/subscribers"
+	"pmt-technical/internal/pagination"
 )
 
 type Handler struct {
@@ -31,7 +32,7 @@ func (h *Handler) GetByID(c *gin.Context) {
 }
 
 func (h *Handler) GetAll(c *gin.Context) {
-	query := ListSubscribersQuery{Page: 1, Limit: 10}
+	query := ListSubscribersQuery{Page: pagination.DefaultPage, Limit: pagination.DefaultLimit}
 	if err := c.ShouldBindQuery(&query); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "page and limit must be integers"})
 		return
