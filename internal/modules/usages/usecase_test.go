@@ -1,0 +1,91 @@
+package usages_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"pmt-technical/internal/modules/usages"
+)
+
+func TestUsageUseCase_Create_NormalizesAndSaves(t *testing.T) {
+	repo := &usageRepoStub{}
+	input := usages.Usage{
+		SubscriberID: " SUB01 ",
+		SMSCount:     8,
+		DataUsageMB:  1200,
+		Timestamp:    time.Unix(0, 0),
+	}
+	created, err := usages.NewUseCase(repo).Create(t.Context(), input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.Timestamp.IsZero() || created.Timestamp.Equal(input.Timestamp) ||
+		created.Timestamp.Location() != time.UTC {
+		t.Fatalf("expected a new UTC timestamp, got %v", created.Timestamp)
+	}
+	want := input
+	want.SubscriberID = "SUB01"
+	want.Timestamp = created.Timestamp
+	if created != want || repo.saved != want || repo.createCalls != 1 {
+		t.Fatalf("created = %+v, stored = %+v, write attempts = %d", created, repo.saved, repo.createCalls)
+	}
+}
+
+func TestUsageUseCase_Create_RejectsInvalidUsage(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		record usages.Usage
+	}{
+		{"blank subscriber ID", usages.Usage{SubscriberID: " "}},
+		{"negative call minutes", usages.Usage{SubscriberID: "SUB01", CallMinutes: -1}},
+		{"negative SMS count", usages.Usage{SubscriberID: "SUB01", SMSCount: -1}},
+		{"negative data usage", usages.Usage{SubscriberID: "SUB01", DataUsageMB: -1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &usageRepoStub{}
+			_, err := usages.NewUseCase(repo).Create(t.Context(), tc.record)
+			if !errors.Is(err, usages.ErrInvalidUsage) || repo.createCalls != 0 {
+				t.Fatalf("want invalid usage before storage, got err = %v and %d write attempts", err, repo.createCalls)
+			}
+		})
+	}
+}
+
+func TestUsageUseCase_Create_PropagatesRepositoryError(t *testing.T) {
+	storageErr := errors.New("storage failed")
+	repo := &usageRepoStub{createErr: storageErr}
+	created, err := usages.NewUseCase(repo).Create(t.Context(), usages.Usage{SubscriberID: "SUB01"})
+	if !errors.Is(err, storageErr) || created != (usages.Usage{}) {
+		t.Fatalf("want a storage error and no created record, got record = %+v, err = %v", created, err)
+	}
+}
+
+func TestUsageUseCase_List_TrimsSubscriberFilter(t *testing.T) {
+	want := usages.Usage{SubscriberID: "SUB01", CallMinutes: 20}
+	repo := &usageRepoStub{records: []usages.Usage{want}}
+	records, err := usages.NewUseCase(repo).List(t.Context(), " SUB01 ")
+	if err != nil || repo.listFilter != "SUB01" || len(records) != 1 || records[0] != want {
+		t.Fatalf("filter = %q, records = %v, err = %v", repo.listFilter, records, err)
+	}
+}
+
+type usageRepoStub struct {
+	createCalls int
+	saved       usages.Usage
+	createErr   error
+	listFilter  string
+	records     []usages.Usage
+}
+
+func (r *usageRepoStub) Create(_ context.Context, record usages.Usage) error {
+	r.createCalls++
+	r.saved = record
+	return r.createErr
+}
+
+func (r *usageRepoStub) List(_ context.Context, subscriberID string) ([]usages.Usage, error) {
+	r.listFilter = subscriberID
+	return r.records, nil
+}
