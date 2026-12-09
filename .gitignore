@@ -1,0 +1,15 @@
+# Local SQLite database and sidecar files
+/pmt-technical.db
+/pmt-technical.db-*
+
+# Go build and test output
+/bin/
+/rest
+/rest.exe
+*.test
+/coverage.out
+
+# Local environment configuration
+/.env
+/.env.*
+!/.env.example

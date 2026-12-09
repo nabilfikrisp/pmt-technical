@@ -1,0 +1,11 @@
+root = "."
+tmp_dir = "bin/air"
+
+[build]
+cmd = "go build -o ./bin/air/rest ./cmd/rest"
+entrypoint = ["./bin/air/rest"]
+include_ext = ["go"]
+exclude_dir = ["bin", "vendor"]
+
+[misc]
+clean_on_exit = true
