@@ -2,6 +2,8 @@ package main
 
 import (
 	"log"
+	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -37,7 +39,15 @@ func main() {
 	subsHandler.RegisterRoutes(router)
 	usageHandler.RegisterRoutes(router)
 
-	if err := server.Run(":8080", router); err != nil {
+	srv := &http.Server{
+		Addr:              ":8080",
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	if err := server.Run(srv); err != nil {
 		log.Fatal(err)
 	}
 }

@@ -15,17 +15,17 @@ import (
 
 const shutdownTimeout = 5 * time.Second
 
-func Run(addr string, handler http.Handler) error {
+func Run(srv *http.Server) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	listener, err := net.Listen("tcp", addr)
+	listener, err := net.Listen("tcp", srv.Addr)
 	if err != nil {
-		return fmt.Errorf("listen on %s: %w", addr, err)
+		return fmt.Errorf("listen on %s: %w", srv.Addr, err)
 	}
 
 	log.Printf("HTTP server listening on %s", listener.Addr())
-	return serve(ctx, listener, &http.Server{Handler: handler}, shutdownTimeout)
+	return serve(ctx, listener, srv, shutdownTimeout)
 }
 
 func serve(ctx context.Context, listener net.Listener, srv *http.Server, timeout time.Duration) error {
