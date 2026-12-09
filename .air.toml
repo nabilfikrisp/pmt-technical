@@ -6,6 +6,8 @@ cmd = "go build -o ./bin/air/rest ./cmd/rest"
 entrypoint = ["./bin/air/rest"]
 include_ext = ["go"]
 exclude_dir = ["bin", "vendor"]
+send_interrupt = true
+kill_delay = "6s"
 
 [misc]
 clean_on_exit = true

@@ -12,6 +12,7 @@ import (
 	"pmt-technical/internal/modules/usages"
 	usageHandler "pmt-technical/internal/modules/usages/handler"
 	usageInMemRepo "pmt-technical/internal/modules/usages/repo/memory"
+	"pmt-technical/internal/server"
 )
 
 func main() {
@@ -36,7 +37,7 @@ func main() {
 	subsHandler.RegisterRoutes(router)
 	usageHandler.RegisterRoutes(router)
 
-	if err := router.Run(":8080"); err != nil {
+	if err := server.Run(":8080", router); err != nil {
 		log.Fatal(err)
 	}
 }
