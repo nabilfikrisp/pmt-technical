@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"pmt-technical/internal/modules/subscribers"
 	"pmt-technical/internal/modules/usages"
 	"pmt-technical/internal/testutil"
@@ -63,6 +65,11 @@ func TestUsageRepository(t *testing.T) {
 	}
 	if err := repository.Create(t.Context(), created); err != nil {
 		t.Fatal(err)
+	}
+	_, err := pool.Exec(t.Context(), "DELETE FROM subscribers WHERE id = $1", created.SubscriberID)
+	if postgresErr, ok := errors.AsType[*pgconn.PgError](err); !ok ||
+		postgresErr.ConstraintName != "usages_subscriber_id_fkey" {
+		t.Fatalf("delete subscriber with usage: got %v, want a foreign key violation", err)
 	}
 	verifyStoredUsage(t, repository, created)
 	pool.Close()

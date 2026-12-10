@@ -12,7 +12,9 @@ CREATE TABLE usages (
     call_minutes BIGINT NOT NULL CHECK (call_minutes >= 0),
     sms_count BIGINT NOT NULL CHECK (sms_count >= 0),
     data_usage_mb BIGINT NOT NULL CHECK (data_usage_mb >= 0),
-    "timestamp" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    "timestamp" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT usages_subscriber_id_fkey
+        FOREIGN KEY (subscriber_id) REFERENCES subscribers (id) ON DELETE RESTRICT
 );
 
 CREATE INDEX usages_subscriber_id_id_idx ON usages (subscriber_id, id);

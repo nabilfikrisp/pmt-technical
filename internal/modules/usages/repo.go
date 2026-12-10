@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"pmt-technical/internal/db"
 	"pmt-technical/internal/modules/subscribers"
 )
 
@@ -19,18 +20,15 @@ func NewRepo(pool *pgxpool.Pool) *PostgresRepository {
 }
 
 func (r *PostgresRepository) Create(ctx context.Context, record Usage) error {
-	tag, err := r.pool.Exec(ctx, `
+	_, err := r.pool.Exec(ctx, `
 		INSERT INTO usages (subscriber_id, call_minutes, sms_count, data_usage_mb, "timestamp")
-		SELECT id, $2, $3, $4, $5
-		FROM subscribers
-		WHERE id = $1
-		FOR KEY SHARE`,
+		VALUES ($1, $2, $3, $4, $5)`,
 		record.SubscriberID, record.CallMinutes, record.SMSCount, record.DataUsageMB, record.Timestamp)
+	if db.IsForeignKeyViolation(err, "usages_subscriber_id_fkey") {
+		return subscribers.ErrSubscriberNotFound
+	}
 	if err != nil {
 		return fmt.Errorf("insert usage: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return subscribers.ErrSubscriberNotFound
 	}
 	return nil
 }
