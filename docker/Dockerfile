@@ -1,0 +1,40 @@
+FROM node:22-alpine AS frontend
+WORKDIR /src/web
+COPY web/package.json web/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+COPY web/ ./
+RUN npm run build
+
+FROM golang:1.27.3 AS go-build
+WORKDIR /src
+COPY go.mod go.sum ./
+ENV CGO_ENABLED=0
+
+FROM go-build AS backend
+COPY cmd/ ./cmd/
+COPY internal/ ./internal/
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go build -trimpath -o /out/rest ./cmd/rest
+
+FROM go-build AS goose
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go build -trimpath -tags "no_clickhouse no_libsql no_mssql no_mysql no_sqlite3 no_vertica no_ydb" \
+    -o /out/goose github.com/pressly/goose/v3/cmd/goose
+
+FROM alpine:3.24 AS runtime
+WORKDIR /app
+USER 65532:65532
+
+FROM runtime AS migrate
+COPY --from=goose /out/goose /app/goose
+COPY migrations/psql/ /app/migrations/
+ENTRYPOINT ["/app/goose", "-dir", "/app/migrations"]
+CMD ["up"]
+
+FROM runtime AS app
+COPY --from=backend /out/rest /app/rest
+COPY --from=frontend /src/web/dist /app/web/dist
+EXPOSE 8080
+ENTRYPOINT ["/app/rest"]

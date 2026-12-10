@@ -5,7 +5,7 @@ tmp_dir = "bin/air"
 cmd = "go build -o ./bin/air/rest ./cmd/rest"
 entrypoint = ["./bin/air/rest"]
 include_ext = ["go"]
-exclude_dir = ["bin", "vendor"]
+exclude_dir = ["bin", "vendor", "web"]
 send_interrupt = true
 kill_delay = "6s"
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -59,8 +60,10 @@ func run() error {
 			return err
 		}
 	}
-	subsHandler.RegisterRoutes(router)
-	usageHandler.RegisterRoutes(router)
+	api := router.Group("/api")
+	subsHandler.RegisterRoutes(api)
+	usageHandler.RegisterRoutes(api)
+	server.RegisterFrontend(router, os.DirFS("web/dist"))
 
 	srv := &http.Server{
 		Addr:              ":8080",

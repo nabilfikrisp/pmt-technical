@@ -19,7 +19,7 @@ func TestSubscriberHTTP_GetByID(t *testing.T) {
 	pool := testutil.OpenPostgres(t, t.Context(), config)
 	router := gin.New()
 	useCase := subscribers.NewUseCase(subscribers.NewRepo(pool))
-	handler.NewHandler(useCase).RegisterRoutes(router)
+	handler.NewHandler(useCase).RegisterRoutes(router.Group("/api"))
 
 	for _, tc := range []struct {
 		id     string
@@ -31,11 +31,11 @@ func TestSubscriberHTTP_GetByID(t *testing.T) {
 		{"SUB%FF01", http.StatusBadRequest},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
-			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/subscribers/"+tc.id, nil)
+			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/subscribers/"+tc.id, nil)
 			response := httptest.NewRecorder()
 			router.ServeHTTP(response, request)
 			if response.Code != tc.status {
-				t.Errorf("GET /subscribers/%s returned %d, want %d", tc.id, response.Code, tc.status)
+				t.Errorf("GET /api/subscribers/%s returned %d, want %d", tc.id, response.Code, tc.status)
 			}
 		})
 	}

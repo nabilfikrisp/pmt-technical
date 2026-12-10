@@ -37,6 +37,8 @@ func (h *Handler) Create(c *gin.Context) {
 	switch {
 	case errors.Is(err, usages.ErrInvalidUsage):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	case errors.Is(err, subscribers.ErrSubscriberNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 	case err != nil:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not record usage"})
 	default:

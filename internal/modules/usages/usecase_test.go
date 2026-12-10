@@ -14,7 +14,7 @@ func TestUsageUseCase_Create_NormalizesAndSaves(t *testing.T) {
 	repo := &usageRepoStub{}
 	subscriberID := strings.Repeat("é", 16)
 	input := usages.Usage{
-		SubscriberID: " " + subscriberID + " ",
+		SubscriberID: " \uFEFF" + subscriberID + " ",
 		SMSCount:     8,
 		DataUsageMB:  1200,
 		Timestamp:    time.Unix(0, 0),
@@ -41,10 +41,12 @@ func TestUsageUseCase_Create_RejectsInvalidUsage(t *testing.T) {
 		record usages.Usage
 	}{
 		{"blank subscriber ID", usages.Usage{SubscriberID: " "}},
+		{"BOM only subscriber ID", usages.Usage{SubscriberID: "\uFEFF"}},
 		{"oversized subscriber ID", usages.Usage{SubscriberID: strings.Repeat("é", 16) + "A"}},
 		{"negative call minutes", usages.Usage{SubscriberID: "SUB01", CallMinutes: -1}},
 		{"negative SMS count", usages.Usage{SubscriberID: "SUB01", SMSCount: -1}},
 		{"negative data usage", usages.Usage{SubscriberID: "SUB01", DataUsageMB: -1}},
+		{"all counters zero", usages.Usage{SubscriberID: "SUB01"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &usageRepoStub{}
@@ -59,7 +61,7 @@ func TestUsageUseCase_Create_RejectsInvalidUsage(t *testing.T) {
 func TestUsageUseCase_Create_PropagatesRepositoryError(t *testing.T) {
 	storageErr := errors.New("storage failed")
 	repo := &usageRepoStub{createErr: storageErr}
-	created, err := usages.NewUseCase(repo).Create(t.Context(), usages.Usage{SubscriberID: "SUB01"})
+	created, err := usages.NewUseCase(repo).Create(t.Context(), usages.Usage{SubscriberID: "SUB01", CallMinutes: 1})
 	if !errors.Is(err, storageErr) || created != (usages.Usage{}) {
 		t.Fatalf("want a storage error and no created record, got record = %+v, err = %v", created, err)
 	}
@@ -68,7 +70,7 @@ func TestUsageUseCase_Create_PropagatesRepositoryError(t *testing.T) {
 func TestUsageUseCase_List_ForwardsFilterAndOffset(t *testing.T) {
 	want := usages.Usage{SubscriberID: "SUB01", CallMinutes: 20}
 	repo := &usageRepoStub{records: []usages.Usage{want}, total: 3}
-	records, total, err := usages.NewUseCase(repo).List(t.Context(), " SUB01 ", 2, 2)
+	records, total, err := usages.NewUseCase(repo).List(t.Context(), "\uFEFF SUB01 ", 2, 2)
 	if err != nil || total != 3 || len(records) != 1 || records[0] != want {
 		t.Fatalf("records = %v, total = %d, err = %v", records, total, err)
 	}

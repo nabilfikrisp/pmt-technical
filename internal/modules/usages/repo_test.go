@@ -1,11 +1,13 @@
 package usages_test
 
 import (
+	"errors"
 	"os"
 	"slices"
 	"testing"
 	"time"
 
+	"pmt-technical/internal/modules/subscribers"
 	"pmt-technical/internal/modules/usages"
 	"pmt-technical/internal/testutil"
 )
@@ -50,6 +52,14 @@ func TestUsageRepository(t *testing.T) {
 		SMSCount:     8,
 		DataUsageMB:  1200,
 		Timestamp:    time.Date(2025, time.August, 1, 15, 0, 0, 123456000, time.UTC),
+	}
+	if err := repository.Create(t.Context(), created); !errors.Is(err, subscribers.ErrSubscriberNotFound) {
+		t.Fatalf("create without a subscriber: got %v, want ErrSubscriberNotFound", err)
+	}
+	if _, err := pool.Exec(t.Context(), `
+		INSERT INTO subscribers (id, name, plan, activation_date)
+		VALUES ($1, 'Usage Test', 'Basic', '2025-01-01')`, created.SubscriberID); err != nil {
+		t.Fatal(err)
 	}
 	if err := repository.Create(t.Context(), created); err != nil {
 		t.Fatal(err)

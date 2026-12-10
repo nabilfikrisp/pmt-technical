@@ -6,6 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"pmt-technical/internal/modules/subscribers"
 )
 
 type PostgresRepository struct {
@@ -17,12 +19,18 @@ func NewRepo(pool *pgxpool.Pool) *PostgresRepository {
 }
 
 func (r *PostgresRepository) Create(ctx context.Context, record Usage) error {
-	_, err := r.pool.Exec(ctx, `
+	tag, err := r.pool.Exec(ctx, `
 		INSERT INTO usages (subscriber_id, call_minutes, sms_count, data_usage_mb, "timestamp")
-		VALUES ($1, $2, $3, $4, $5)`,
+		SELECT id, $2, $3, $4, $5
+		FROM subscribers
+		WHERE id = $1
+		FOR KEY SHARE`,
 		record.SubscriberID, record.CallMinutes, record.SMSCount, record.DataUsageMB, record.Timestamp)
 	if err != nil {
 		return fmt.Errorf("insert usage: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return subscribers.ErrSubscriberNotFound
 	}
 	return nil
 }

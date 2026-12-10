@@ -1,29 +1,46 @@
-.PHONY: run dev db-up db-down migrate test test-verbose test-postgres lint fmt
+.PHONY: up down run dev build-web db-up db-down migrate test test-verbose test-postgres lint fmt
 
-db_compose := docker compose --project-directory . -f docker/compose.yaml
+compose := docker compose -f docker/compose.yaml
 test_db_compose := docker compose -f docker/compose.test.yml -p pmt-technical-test-$$$$
+go_packages := ./cmd/... ./internal/...
 
 run:
 	go run ./cmd/rest
 
+up:
+ifeq ($(RESET_DB),1)
+	$(compose) build
+	$(compose) down --volumes
+	$(compose) up --no-build --wait
+else
+	$(compose) up --build --wait
+endif
+
+down:
+	$(compose) down
+
 dev:
 	go tool air -c .air.toml
 
+build-web:
+	npm --prefix web ci
+	npm --prefix web run build
+
 db-up:
-	$(db_compose) up -d --wait db
+	$(compose) up -d --wait db
 
 db-down:
-	$(db_compose) down
+	$(compose) down db
 
 migrate:
 	@if [ -n "$$DATABASE_URL" ]; then export GOOSE_DBSTRING="$$DATABASE_URL"; fi; \
 	GOOSE_DRIVER=postgres go tool goose -dir migrations/psql up
 
 test:
-	go test ./...
+	go test $(go_packages)
 
 test-verbose:
-	GIN_MODE=test go test -v ./...
+	GIN_MODE=test go test -v $(go_packages)
 
 test-postgres:
 	@set -eu; \
@@ -32,10 +49,10 @@ test-postgres:
 	$(test_db_compose) up -d --wait db; \
 	address=$$($(test_db_compose) port db 5432); \
 	GIN_MODE=test TEST_DATABASE_URL="postgres://pmt_test:pmt_test@$$address/pmt_test?sslmode=disable" \
-		go test -race -count=1 -v ./...
+		go test -race -count=1 -v $(go_packages)
 
 lint:
-	go tool -modfile=golangci-lint.mod golangci-lint run
+	go tool -modfile=golangci-lint.mod golangci-lint run $(go_packages)
 
 fmt:
-	go tool -modfile=golangci-lint.mod golangci-lint fmt
+	go tool -modfile=golangci-lint.mod golangci-lint fmt $(go_packages)
