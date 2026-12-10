@@ -22,6 +22,8 @@ func (h *Handler) GetByID(c *gin.Context) {
 	subscriber, err := h.useCase.GetByID(c.Request.Context(), c.Param("id"))
 
 	switch {
+	case errors.Is(err, subscribers.ErrInvalidSubscriberID):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	case errors.Is(err, subscribers.ErrSubscriberNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "subscriber not found"})
 	case err != nil:

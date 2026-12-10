@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"time"
@@ -8,32 +9,54 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"pmt-technical/internal/config"
+	"pmt-technical/internal/db"
 	"pmt-technical/internal/modules/subscribers"
 	subsHandler "pmt-technical/internal/modules/subscribers/handler"
-	subsInMemRepo "pmt-technical/internal/modules/subscribers/repo/memory"
 	"pmt-technical/internal/modules/usages"
 	usageHandler "pmt-technical/internal/modules/usages/handler"
-	usageInMemRepo "pmt-technical/internal/modules/usages/repo/memory"
 	"pmt-technical/internal/server"
 )
 
+const (
+	postgresConnectTimeout   = 5 * time.Second
+	postgresStatementTimeout = 5 * time.Second
+	httpReadHeaderTimeout    = 5 * time.Second
+	httpReadTimeout          = 10 * time.Second
+	httpWriteTimeout         = 15 * time.Second
+	httpIdleTimeout          = 60 * time.Second
+)
+
 func main() {
-	cfg, err := config.Load()
-	if err != nil {
+	if err := run(); err != nil {
 		log.Fatal(err)
 	}
+}
 
-	subsRepo := subsInMemRepo.NewRepo(subscribers.InitialSubscribers())
-	subsUseCase := subscribers.NewUseCase(subsRepo)
+func run() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+
+	pool, err := db.Open(context.Background(), db.Config{
+		URL:              cfg.DatabaseURL,
+		ConnectTimeout:   postgresConnectTimeout,
+		StatementTimeout: postgresStatementTimeout,
+	})
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	subsUseCase := subscribers.NewUseCase(subscribers.NewRepo(pool))
 	subsHandler := subsHandler.NewHandler(subsUseCase)
-	usageRepo := usageInMemRepo.NewRepo(usages.InitialUsages())
-	usageUseCase := usages.NewUseCase(usageRepo)
+	usageUseCase := usages.NewUseCase(usages.NewRepo(pool))
 	usageHandler := usageHandler.NewHandler(usageUseCase)
 
 	router := gin.Default()
 	if cfg.Environment == "dev" {
 		if err := router.SetTrustedProxies(nil); err != nil {
-			log.Fatal(err)
+			return err
 		}
 	}
 	subsHandler.RegisterRoutes(router)
@@ -42,12 +65,10 @@ func main() {
 	srv := &http.Server{
 		Addr:              ":8080",
 		Handler:           router,
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      15 * time.Second,
-		IdleTimeout:       60 * time.Second,
+		ReadHeaderTimeout: httpReadHeaderTimeout,
+		ReadTimeout:       httpReadTimeout,
+		WriteTimeout:      httpWriteTimeout,
+		IdleTimeout:       httpIdleTimeout,
 	}
-	if err := server.Run(srv); err != nil {
-		log.Fatal(err)
-	}
+	return server.Run(srv)
 }

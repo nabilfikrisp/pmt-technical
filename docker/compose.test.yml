@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: pmt_test
+      POSTGRES_USER: pmt_test
+      POSTGRES_PASSWORD: pmt_test
+    ports:
+      - target: 5432
+        published: "0"
+        host_ip: 127.0.0.1
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pmt_test", "-d", "pmt_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 20

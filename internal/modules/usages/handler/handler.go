@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"pmt-technical/internal/modules/subscribers"
 	"pmt-technical/internal/modules/usages"
 	"pmt-technical/internal/pagination"
 )
@@ -51,7 +52,7 @@ func (h *Handler) List(c *gin.Context) {
 	}
 
 	records, total, err := h.useCase.List(c.Request.Context(), query.SubscriberID, query.Page, query.Limit)
-	if errors.Is(err, pagination.ErrInvalid) {
+	if errors.Is(err, pagination.ErrInvalid) || errors.Is(err, subscribers.ErrInvalidSubscriberID) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}

@@ -3,6 +3,7 @@ package usages_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,8 +12,9 @@ import (
 
 func TestUsageUseCase_Create_NormalizesAndSaves(t *testing.T) {
 	repo := &usageRepoStub{}
+	subscriberID := strings.Repeat("é", 16)
 	input := usages.Usage{
-		SubscriberID: " SUB01 ",
+		SubscriberID: " " + subscriberID + " ",
 		SMSCount:     8,
 		DataUsageMB:  1200,
 		Timestamp:    time.Unix(0, 0),
@@ -26,7 +28,7 @@ func TestUsageUseCase_Create_NormalizesAndSaves(t *testing.T) {
 		t.Fatalf("expected a new UTC timestamp, got %v", created.Timestamp)
 	}
 	want := input
-	want.SubscriberID = "SUB01"
+	want.SubscriberID = subscriberID
 	want.Timestamp = created.Timestamp
 	if created != want || repo.saved != want || repo.createCalls != 1 {
 		t.Fatalf("created = %+v, stored = %+v, write attempts = %d", created, repo.saved, repo.createCalls)
@@ -39,6 +41,7 @@ func TestUsageUseCase_Create_RejectsInvalidUsage(t *testing.T) {
 		record usages.Usage
 	}{
 		{"blank subscriber ID", usages.Usage{SubscriberID: " "}},
+		{"oversized subscriber ID", usages.Usage{SubscriberID: strings.Repeat("é", 16) + "A"}},
 		{"negative call minutes", usages.Usage{SubscriberID: "SUB01", CallMinutes: -1}},
 		{"negative SMS count", usages.Usage{SubscriberID: "SUB01", SMSCount: -1}},
 		{"negative data usage", usages.Usage{SubscriberID: "SUB01", DataUsageMB: -1}},

@@ -57,6 +57,6 @@ func newUsageResponse(record usages.Usage) UsageResponse {
 		CallMinutes:  record.CallMinutes,
 		SMSCount:     record.SMSCount,
 		DataUsageMB:  record.DataUsageMB,
-		Timestamp:    record.Timestamp,
+		Timestamp:    record.Timestamp.UTC(),
 	}
 }

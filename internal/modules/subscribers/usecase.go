@@ -15,6 +15,9 @@ func NewUseCase(repo Repository) *UseCase {
 }
 
 func (u *UseCase) GetByID(ctx context.Context, id string) (Subscriber, error) {
+	if err := ValidateIDEncoding(id); err != nil {
+		return Subscriber{}, err
+	}
 	return u.repo.GetByID(ctx, id)
 }
 

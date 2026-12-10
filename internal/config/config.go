@@ -11,6 +11,7 @@ import (
 
 type Config struct {
 	Environment string `envconfig:"GO_ENV"`
+	DatabaseURL string `envconfig:"DATABASE_URL"`
 }
 
 func Load() (Config, error) {

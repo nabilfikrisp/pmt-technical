@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -13,13 +14,14 @@ import (
 
 	"pmt-technical/internal/modules/usages"
 	"pmt-technical/internal/modules/usages/handler"
-	"pmt-technical/internal/modules/usages/repo/memory"
+	"pmt-technical/internal/testutil"
 )
 
 func TestUsageHTTP_CreateThenList(t *testing.T) {
-	router := newUsageRouter([]usages.Usage{{SubscriberID: "SUB01"}})
+	t.Parallel()
+	router := newUsageRouter(t)
 	response := requestUsage(t, router, http.MethodPost, "/usages",
-		`{"subscriberId":"SUB02","callMinutes":0,"smsCount":8,"dataUsageMB":1200}`, http.StatusCreated)
+		`{"subscriberId":"SUB07","callMinutes":0,"smsCount":8,"dataUsageMB":1200}`, http.StatusCreated)
 	var created map[string]any
 	if err := json.Unmarshal(response.Body.Bytes(), &created); err != nil {
 		t.Fatal(err)
@@ -31,24 +33,26 @@ func TestUsageHTTP_CreateThenList(t *testing.T) {
 	if _, err := time.Parse(time.RFC3339Nano, timestamp); err != nil || !strings.HasSuffix(timestamp, "Z") {
 		t.Fatalf("expected an RFC 3339 timestamp in UTC, got %q", timestamp)
 	}
-	if created["subscriberId"] != "SUB02" || created["callMinutes"] != float64(0) ||
+	if created["subscriberId"] != "SUB07" || created["callMinutes"] != float64(0) ||
 		created["smsCount"] != float64(8) || created["dataUsageMB"] != float64(1200) {
 		t.Fatalf("unexpected created record: %v", created)
 	}
 
 	all := listUsage(t, router, "/usages")
-	if all.Page != 1 || all.Limit != 10 || all.Total != 2 || len(all.Items) != 2 ||
-		all.Items[0]["subscriberId"] != "SUB01" || !reflect.DeepEqual(all.Items[1], created) {
-		t.Fatalf("expected the seed record followed by the created record, got %v", all)
+	if all.Page != 1 || all.Limit != 10 || all.Total != 9 || len(all.Items) != 9 ||
+		all.Items[0]["subscriberId"] != "SUB01" || !reflect.DeepEqual(all.Items[8], created) {
+		t.Fatalf("expected the seed records followed by the created record, got %v", all)
 	}
-	filtered := listUsage(t, router, "/usages?subscriberId=SUB02")
+	filtered := listUsage(t, router, "/usages?subscriberId=SUB07")
 	if filtered.Total != 1 || len(filtered.Items) != 1 || !reflect.DeepEqual(filtered.Items[0], created) {
 		t.Fatalf("expected only the created record, got %v", filtered)
 	}
 }
 
 func TestUsageHTTP_Create_RejectsInvalidRequests(t *testing.T) {
-	router := newUsageRouter(nil)
+	t.Parallel()
+	router := newUsageRouter(t)
+	before := listUsage(t, router, "/usages")
 	for _, tc := range []struct {
 		name string
 		body string
@@ -56,39 +60,40 @@ func TestUsageHTTP_Create_RejectsInvalidRequests(t *testing.T) {
 		{"missing counter", `{"subscriberId":"SUB01","callMinutes":0,"smsCount":0}`},
 		{"negative counter", `{"subscriberId":"SUB01","callMinutes":-1,"smsCount":0,"dataUsageMB":0}`},
 		{"blank subscriber ID", `{"subscriberId":" ","callMinutes":0,"smsCount":0,"dataUsageMB":0}`},
+		{"NUL in subscriber ID", `{"subscriberId":"SUB\u000001","callMinutes":0,"smsCount":0,"dataUsageMB":0}`},
+		{
+			"oversized subscriber ID",
+			`{"subscriberId":"` + strings.Repeat("A", 33) + `","callMinutes":0,"smsCount":0,"dataUsageMB":0}`,
+		},
 		{"multiple JSON values", `{"subscriberId":"SUB01","callMinutes":0,"smsCount":0,"dataUsageMB":0}{}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			requestUsage(t, router, http.MethodPost, "/usages", tc.body, http.StatusBadRequest)
 		})
 	}
-	if items := listUsage(t, router, "/usages").Items; items == nil || len(items) != 0 {
-		t.Fatalf("expected a JSON empty array after rejected requests, got %#v", items)
+	if after := listUsage(t, router, "/usages"); !reflect.DeepEqual(after, before) {
+		t.Fatalf("usage changed after rejected requests: before = %v, after = %v", before, after)
 	}
 }
 
 func TestUsageHTTP_List_Pagination(t *testing.T) {
-	router := newUsageRouter([]usages.Usage{
-		{SubscriberID: "SUB01", CallMinutes: 1},
-		{SubscriberID: "SUB02", CallMinutes: 2},
-		{SubscriberID: "SUB01", CallMinutes: 3},
-		{SubscriberID: "SUB02", CallMinutes: 4},
-		{SubscriberID: "SUB01", CallMinutes: 5},
-	})
+	t.Parallel()
+	router := newUsageRouter(t)
 	for _, tc := range []struct {
 		name    string
 		path    string
 		page    int
+		limit   int
 		total   int
 		minutes []int
 	}{
-		{"all records", "/usages?page=2&limit=2", 2, 5, []int{3, 4}},
-		{"filter before paging", "/usages?subscriberId=SUB01&page=2&limit=2", 2, 3, []int{5}},
-		{"page past end", "/usages?subscriberId=SUB01&page=3&limit=2", 3, 3, nil},
+		{"all records", "/usages?page=2&limit=2", 2, 2, 8, []int{90, 85}},
+		{"filter before paging", "/usages?subscriberId=SUB02&page=2&limit=1", 2, 1, 2, []int{85}},
+		{"page past end", "/usages?subscriberId=SUB01&page=3&limit=1", 3, 1, 2, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := listUsage(t, router, tc.path)
-			if got.Page != tc.page || got.Limit != 2 || got.Total != tc.total ||
+			if got.Page != tc.page || got.Limit != tc.limit || got.Total != tc.total ||
 				got.Items == nil || len(got.Items) != len(tc.minutes) {
 				t.Fatalf("unexpected page: %+v", got)
 			}
@@ -103,9 +108,19 @@ func TestUsageHTTP_List_Pagination(t *testing.T) {
 	requestUsage(t, router, http.MethodGet, "/usages?page=bad", "", http.StatusBadRequest)
 }
 
-func newUsageRouter(initial []usages.Usage) http.Handler {
+func TestUsageHTTP_List_RejectsMalformedSubscriberID(t *testing.T) {
+	t.Parallel()
+	router := newUsageRouter(t)
+	requestUsage(t, router, http.MethodGet, "/usages?subscriberId=SUB%0001", "", http.StatusBadRequest)
+	requestUsage(t, router, http.MethodGet, "/usages?subscriberId=SUB%FF01", "", http.StatusBadRequest)
+}
+
+func newUsageRouter(t *testing.T) http.Handler {
+	t.Helper()
+	config := testutil.MigratePostgres(t, os.DirFS("../../../../migrations/psql"))
+	pool := testutil.OpenPostgres(t, t.Context(), config)
 	router := gin.New()
-	useCase := usages.NewUseCase(memory.NewRepo(initial))
+	useCase := usages.NewUseCase(usages.NewRepo(pool))
 	handler.NewHandler(useCase).RegisterRoutes(router)
 	return router
 }
