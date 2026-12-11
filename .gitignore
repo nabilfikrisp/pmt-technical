@@ -8,6 +8,7 @@
 /rest.exe
 *.test
 /coverage.out
+/logs/
 
 # Local environment configuration
 /.env

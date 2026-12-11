@@ -40,6 +40,7 @@ func (h *Handler) Create(c *gin.Context) {
 	case errors.Is(err, subscribers.ErrSubscriberNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 	case err != nil:
+		_ = c.Error(err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not record usage"})
 	default:
 		c.JSON(http.StatusCreated, newUsageResponse(record))
@@ -59,6 +60,7 @@ func (h *Handler) List(c *gin.Context) {
 		return
 	}
 	if err != nil {
+		_ = c.Error(err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not retrieve usages"})
 		return
 	}

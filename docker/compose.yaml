@@ -5,13 +5,36 @@ x-postgres-client: &postgres-client
   PGUSER: ${POSTGRES_USER:-pmt}
   PGPASSWORD: ${POSTGRES_PASSWORD:-pmt_dev}
 
+x-database-url: &database-url postgres://db:5432?sslmode=disable
+
+x-db-environment: &db-environment
+  POSTGRES_DB: ${POSTGRES_DB:-pmt}
+  POSTGRES_USER: ${POSTGRES_USER:-pmt}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pmt_dev}
+
+x-migrate-environment: &migrate-environment
+  <<: *postgres-client
+  GOOSE_DRIVER: postgres
+  GOOSE_DBSTRING: *database-url
+
+x-app-environment: &app-environment
+  <<: *postgres-client
+  DATABASE_URL: *database-url
+  GO_ENV: ${GO_ENV:-dev}
+  GIN_MODE: release
+  POSTGRES_CONNECT_TIMEOUT:
+  POSTGRES_STATEMENT_TIMEOUT:
+  HTTP_PORT: ${HTTP_PORT:-8080}
+  HTTP_READ_HEADER_TIMEOUT:
+  HTTP_READ_TIMEOUT:
+  HTTP_WRITE_TIMEOUT:
+  HTTP_IDLE_TIMEOUT:
+  HTTP_HEALTH_CHECK_TIMEOUT:
+
 services:
   db:
     image: postgres:18
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-pmt}
-      POSTGRES_USER: ${POSTGRES_USER:-pmt}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pmt_dev}
+    environment: *db-environment
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -27,10 +50,7 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
       target: migrate
-    environment:
-      <<: *postgres-client
-      GOOSE_DRIVER: postgres
-      GOOSE_DBSTRING: &database-url postgres://db:5432?sslmode=disable
+    environment: *migrate-environment
     depends_on:
       db:
         condition: service_healthy
@@ -40,20 +60,22 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
       target: app
-    environment:
-      <<: *postgres-client
-      DATABASE_URL: *database-url
-      GO_ENV: ${GO_ENV:-dev}
-      GIN_MODE: release
+    environment: *app-environment
     ports:
-      - "127.0.0.1:${APP_PORT:-8080}:8080"
+      - "127.0.0.1:${APP_PORT:-${HTTP_PORT:-8080}}:${HTTP_PORT:-8080}"
+    logging:
+      driver: local
+      options:
+        mode: non-blocking
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       db:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/subscribers?limit=1"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null \"http://127.0.0.1:$${HTTP_PORT}/api/health\""]
       interval: 2s
       timeout: 3s
       retries: 15

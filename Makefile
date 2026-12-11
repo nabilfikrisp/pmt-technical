@@ -10,7 +10,15 @@ run:
 up:
 ifeq ($(RESET_DB),1)
 	$(compose) build
-	$(compose) down --volumes
+	@set -eu; \
+	settings=$$($(compose) config --environment); \
+	project=$$(printf '%s\n' "$$settings" | sed -n 's/^COMPOSE_PROJECT_NAME=//p'); \
+	test -n "$$project"; \
+	volume=$$(docker volume ls -q \
+		--filter "label=com.docker.compose.project=$$project" \
+		--filter "label=com.docker.compose.volume=postgres-data"); \
+	$(compose) down; \
+	if [ -n "$$volume" ]; then docker volume rm "$$volume"; fi
 	$(compose) up --no-build --wait
 else
 	$(compose) up --build --wait

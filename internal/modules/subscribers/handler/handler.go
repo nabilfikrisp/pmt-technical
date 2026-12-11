@@ -27,6 +27,7 @@ func (h *Handler) GetByID(c *gin.Context) {
 	case errors.Is(err, subscribers.ErrSubscriberNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "subscriber not found"})
 	case err != nil:
+		_ = c.Error(err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not retrieve subscriber"})
 	default:
 		c.JSON(http.StatusOK, newSubscriberResponse(subscriber))
@@ -46,6 +47,7 @@ func (h *Handler) GetAll(c *gin.Context) {
 		return
 	}
 	if err != nil {
+		_ = c.Error(err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not retrieve subscribers"})
 		return
 	}

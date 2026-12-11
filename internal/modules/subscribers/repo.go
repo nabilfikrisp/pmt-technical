@@ -27,7 +27,7 @@ func (r *PostgresRepository) GetByID(ctx context.Context, id string) (Subscriber
 		return Subscriber{}, ErrSubscriberNotFound
 	}
 	if err != nil {
-		return Subscriber{}, fmt.Errorf("read subscriber: %w", err)
+		return Subscriber{}, fmt.Errorf("subscribers - PostgresRepository.GetByID - read subscriber: %w", err)
 	}
 	return record, nil
 }
@@ -56,7 +56,7 @@ func (r *PostgresRepository) GetAll(ctx context.Context, offset, limit int) ([]S
 		return err
 	})
 	if err != nil {
-		return nil, 0, fmt.Errorf("list subscribers: %w", err)
+		return nil, 0, fmt.Errorf("subscribers - PostgresRepository.GetAll - list subscribers: %w", err)
 	}
 	return records, total, nil
 }

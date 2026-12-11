@@ -28,7 +28,7 @@ func (r *PostgresRepository) Create(ctx context.Context, record Usage) error {
 		return subscribers.ErrSubscriberNotFound
 	}
 	if err != nil {
-		return fmt.Errorf("insert usage: %w", err)
+		return fmt.Errorf("usages - PostgresRepository.Create - insert usage: %w", err)
 	}
 	return nil
 }
@@ -69,7 +69,7 @@ func (r *PostgresRepository) List(ctx context.Context, subscriberID string, offs
 		return err
 	})
 	if err != nil {
-		return nil, 0, fmt.Errorf("list usages: %w", err)
+		return nil, 0, fmt.Errorf("usages - PostgresRepository.List - list usages: %w", err)
 	}
 	return records, total, nil
 }
