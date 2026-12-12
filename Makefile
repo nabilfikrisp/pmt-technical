@@ -54,7 +54,7 @@ migrate:
 
 # Usage snapshots
 .PHONY: snapshot\:up snapshot\:stop snapshot\:run-once snapshot\:csv\:export
-.PHONY: snapshot\:cleanup\:run-once
+.PHONY: snapshot\:cleanup\:run-once snapshot\:crontab\:check
 SLOT ?= full
 
 snapshot\:up:
@@ -62,6 +62,9 @@ snapshot\:up:
 
 snapshot\:stop:
 	$(compose) stop snapshots
+
+snapshot\:crontab\:check:
+	$(compose) exec -T snapshots /app/supercronic -test /app/snapshot.crontab
 
 snapshot\:run-once:
 	$(compose) exec -T snapshots /app/snapshot -slot "$(SLOT)"

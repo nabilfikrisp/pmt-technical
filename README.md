@@ -1,41 +1,58 @@
 # PMT Technical
 
-Record subscriber usage in the web app or through the API, then export the stored records as a CSV snapshot.
+Record subscriber usage through the Go API or the optional web app. PostgreSQL stores the records, and the scheduler exports them as CSV snapshots.
+
+Run Q1 and Q2 from this README. The linked guides cover the API contract, scheduling, and retention in detail.
+
+| Exercise                    | Where to review it                                                                                   |
+| --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Q1 Subscriber usage API     | [Run the API](#q1-run-the-subscriber-usage-api) · [API reference](docs/q1.md)                        |
+| Q2 Snapshot automation      | [Run exports and cleanup](#q2-run-snapshot-exports-and-cleanup) · [Automation reference](docs/q2.md) |
+| Q3 Subscriber and usage SQL | [Run all five queries and compare results](docs/q3.md)                                               |
+| Q4 Troubleshooting          | [Reducer fix, explanation, and passing checks](docs/q4.md)                                           |
 
 ## Start the app
 
-With Docker running and Docker Compose and Make installed, run this from the repo root.
+Start Docker, then run this from the repository root with Docker Compose and Make installed. The Docker setup uses defaults from Compose, so you can start it without creating an `.env` file.
 
 ```sh
 make up
 ```
 
-Open the [Usage page](http://localhost:8080/usages). A fresh database includes six subscribers and eight usage records. The same command starts the snapshot scheduler.
+Open the [Usage page](http://localhost:8080/usages) or check the [API health endpoint](http://localhost:8080/api/health) for `{"status":"ok"}`. The command starts the web app, API, database, and snapshot scheduler. A fresh database includes six subscribers and eight usage records.
 
-Use `make up PORT=<port>` to publish the app on any available host port. For example, run `make up PORT=3000` and open the [Usage page on port 3000](http://localhost:3000/usages). Use the same port in the other app and API URLs below.
+To match Q3’s expected results, run the SQL examples before recording new usage. [Q3 verification steps](docs/q3.md#try-all-five-answers)
 
-## Record and check usage
+If port 8080 is in use, run `make up PORT=3000` and substitute that port in the app and API examples. If PostgreSQL's host port 5432 is in use, run `POSTGRES_PORT=5433 make up` with an available port.
 
-1. In **Record usage**, enter `SUB03` for **Subscriber ID**, `5` for **Call minutes**, `2` for **SMS count**, and `100` for **Data usage (MB)**.
-2. Click **Save usage**. Look for **Usage saved for SUB03.**
-3. In **Usage records**, enter `SUB03` in **Filter by subscriber ID** and click **Apply filter**. Check for the new row with 5 minutes, 2 SMS, and 100 MB.
+## Q1. Run the subscriber usage API
 
-To check the same result directly, open the [usage API response for SUB03](http://localhost:8080/api/usages?subscriberId=SUB03). The [subscriber directory](http://localhost:8080/subscribers) shows the available subscribers.
+After `make up`, use `POST /api/usages` to record usage for `SUB03` and `GET /api/usages` to retrieve it.
 
-## Generate and check a CSV
+```sh
+curl -fsS -w '\n' http://localhost:8080/api/usages \
+  -H 'Content-Type: application/json' \
+  -d '{"subscriberId":"SUB03","callMinutes":5,"smsCount":2,"dataUsageMB":100}'
+curl -fsS -w '\n' 'http://localhost:8080/api/usages?subscriberId=SUB03'
+```
 
-Run a full export and copy the snapshots to your machine.
+The POST returns `201` with the saved record and its UTC `timestamp`. The GET returns `200` with `items`, `page`, `limit`, and `total`. Check that `items` contains the new record.
+
+You can also enter the same values in **Record usage** and filter **Usage records** by `SUB03` on the [Usage page](http://localhost:8080/usages).
+
+## Q2. Run snapshot exports and cleanup
+
+`make up` schedules full exports at **08:00, 12:00, and 15:00 Western Indonesia Time (WIB)** and cleanup at **16:00 WIB**.
+
+To try both jobs immediately, export usage, copy the CSVs to your machine, and run cleanup.
 
 ```sh
 make snapshot:run-once
 make snapshot:csv:export
+make snapshot:cleanup:run-once
 ```
 
-Open the file named in the `snapshot_saved` log entry inside the local `csv-snapshots/` folder. If you recorded the example above, look for `SUB03,5,2,100` at the start of a CSV row. By default, the scheduler exports all stored usage at 08:00, 12:00, and 15:00 Western Indonesia Time (WIB).
-
-- [Q1 API endpoints and curl examples](docs/q1.md)
-- [Q2 snapshot schedule, file format, and logs](docs/q2.md)
-- [Q3 SQL answers and expected results](docs/q3.md)
+Open the exported CSV in `csv-snapshots/` and look for `SUB03,5,2,100` if you ran Q1. Cleanup removes snapshots older than 30 days from the Docker volume and logs how many it deleted.
 
 ## Run services separately
 
@@ -49,7 +66,7 @@ Use `make db:down` to stop and remove the PostgreSQL container while keeping its
 
 After `make up`, run `make db:psql` to open an interactive PostgreSQL shell with the sample data. Type `\q` to exit.
 
-To check the API and its database connection, open the [health endpoint](http://localhost:8080/api/health) and look for `{"status":"ok"}`. To follow API logs, run the following command.
+To follow API logs, run the following command.
 
 ```sh
 docker compose -f docker/compose.yaml logs --tail=100 -f app
@@ -73,7 +90,7 @@ These commands save the current Docker logs under `logs/`.
 
 ## Run locally
 
-Use Go for the API and Node.js 22.22 or newer to build the frontend. Add the PostgreSQL settings to your local `.env`. [Example settings](.env.example)
+Install Go 1.27.3 or newer for the API. Building the frontend also requires Node.js 22.22 or newer and npm. To configure PostgreSQL, copy `.env.example` to `.env` if the file doesn’t exist, then adjust the settings to match your database. [Example settings](.env.example)
 
 ```sh
 make db:up
