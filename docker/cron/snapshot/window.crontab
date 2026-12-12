@@ -1,0 +1,4 @@
+CRON_TZ=Asia/Jakarta
+0 8 * * * /app/snapshot -slot 08:00
+0 12 * * * /app/snapshot -slot 12:00
+0 15 * * * /app/snapshot -slot 15:00

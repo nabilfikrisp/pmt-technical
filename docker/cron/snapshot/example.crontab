@@ -1,0 +1,2 @@
+CRON_TZ=Asia/Jakarta
+10 * * * * * * /app/snapshot -slot=full

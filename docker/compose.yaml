@@ -31,6 +31,13 @@ x-app-environment: &app-environment
   HTTP_IDLE_TIMEOUT:
   HTTP_HEALTH_CHECK_TIMEOUT:
 
+x-snapshot-environment: &snapshot-environment
+  <<: *postgres-client
+  DATABASE_URL: *database-url
+  POSTGRES_CONNECT_TIMEOUT:
+  POSTGRES_STATEMENT_TIMEOUT:
+  SNAPSHOT_DIR: /app/snapshots
+
 services:
   db:
     image: postgres:18
@@ -80,5 +87,25 @@ services:
       timeout: 3s
       retries: 15
 
+  snapshots:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: snapshots
+    restart: unless-stopped
+    environment: *snapshot-environment
+    volumes:
+      - usage-snapshots:/app/snapshots
+    logging:
+      driver: local
+      options:
+        mode: non-blocking
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
 volumes:
   postgres-data:
+  usage-snapshots:

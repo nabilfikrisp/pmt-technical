@@ -3,6 +3,8 @@ package usages
 import (
 	"context"
 	"fmt"
+	"io"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -72,4 +74,47 @@ func (r *PostgresRepository) List(ctx context.Context, subscriberID string, offs
 		return nil, 0, fmt.Errorf("usages - PostgresRepository.List - list usages: %w", err)
 	}
 	return records, total, nil
+}
+
+type SnapshotWindow struct {
+	Start time.Time
+	End   time.Time
+}
+
+// CopySnapshotCSV writes usage records newest first with headers and UTC timestamps.
+// A window includes Start and excludes End. A nil window exports all usage.
+func (r *PostgresRepository) CopySnapshotCSV(
+	ctx context.Context,
+	output io.Writer,
+	window *SnapshotWindow,
+) (int, error) {
+	conn, err := r.pool.Acquire(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("usages - PostgresRepository.CopySnapshotCSV - acquire connection: %w", err)
+	}
+	defer conn.Release()
+
+	var filter string
+	if window != nil {
+		// COPY uses the simple query protocol. These literals come from formatted time.Time values.
+		filter = fmt.Sprintf(
+			`WHERE usages."timestamp" >= '%s'::timestamptz AND usages."timestamp" < '%s'::timestamptz`,
+			window.Start.UTC().Format(time.RFC3339Nano),
+			window.End.UTC().Format(time.RFC3339Nano),
+		)
+	}
+	tag, err := conn.Conn().PgConn().CopyTo(ctx, output, `
+		COPY (
+			SELECT subscriber_id AS "subscriberId",
+			       call_minutes AS "callMinutes",
+			       sms_count AS "smsCount",
+			       data_usage_mb AS "dataUsageMB",
+			       "timestamp" AT TIME ZONE 'UTC' AS "timestampUtc"
+			FROM usages `+filter+`
+			ORDER BY usages."timestamp" DESC, id DESC
+		) TO STDOUT WITH (FORMAT CSV, HEADER)`)
+	if err != nil {
+		return 0, fmt.Errorf("usages - PostgresRepository.CopySnapshotCSV - copy usages: %w", err)
+	}
+	return int(tag.RowsAffected()), nil
 }

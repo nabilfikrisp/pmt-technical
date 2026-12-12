@@ -1,14 +1,20 @@
-.PHONY: up down run dev build-web db-up db-down migrate test test-verbose test-postgres lint fmt
+.DEFAULT_GOAL := run
 
 compose := docker compose -f docker/compose.yaml
-test_db_compose := docker compose -f docker/compose.test.yml -p pmt-technical-test-$$$$
-go_packages := ./cmd/... ./internal/...
 
-run:
-	go run ./cmd/rest
+ifeq ($(origin PORT),command line)
+export APP_PORT := $(PORT)
+endif
+
+# Docker stack
+.PHONY: up down app\:up
 
 up:
-ifeq ($(RESET_DB),1)
+ifeq ($(PRUNE),1)
+	$(compose) build
+	$(compose) down --volumes
+	$(compose) up --no-build --wait
+else ifeq ($(RESET_DB),1)
 	$(compose) build
 	@set -eu; \
 	settings=$$($(compose) config --environment); \
@@ -27,6 +33,75 @@ endif
 down:
 	$(compose) down
 
+app\:up:
+	$(compose) up --build --wait app
+
+# Database
+.PHONY: db\:up db\:down migrate
+
+db\:up:
+	$(compose) up -d --wait db
+
+db\:down:
+	$(compose) down db
+
+migrate:
+	@if [ -n "$$DATABASE_URL" ]; then export GOOSE_DBSTRING="$$DATABASE_URL"; fi; \
+	GOOSE_DRIVER=postgres go tool goose -dir migrations/psql up
+
+# Usage snapshots
+.PHONY: snapshot\:up snapshot\:stop snapshot\:run-once snapshot\:csv\:export
+SLOT ?= full
+
+snapshot\:up:
+	$(compose) up -d --build snapshots
+
+snapshot\:stop:
+	$(compose) stop snapshots
+
+snapshot\:run-once:
+	$(compose) exec -T snapshots /app/snapshot -slot "$(SLOT)"
+
+snapshot\:csv\:export:
+	mkdir -p csv-snapshots
+	$(compose) cp snapshots:/app/snapshots/. ./csv-snapshots
+
+# Docker logs
+.PHONY: snapshot\:log log\:copy app\:log\:copy db\:log\:copy migrate\:log\:copy snapshot\:log\:copy
+
+define copy_logs
+@set -eu; \
+mkdir -p logs; \
+tmp=$$(mktemp "logs/$(1).XXXXXX"); \
+trap 'rm -f "$$tmp"' EXIT; \
+$(compose) logs --no-color $(2) > "$$tmp" 2>&1 || { cat "$$tmp" >&2; exit 1; }; \
+mv "$$tmp" "logs/$(1)"
+endef
+
+snapshot\:log:
+	$(compose) logs snapshots
+
+log\:copy:
+	$(call copy_logs,compose.log)
+
+app\:log\:copy:
+	$(call copy_logs,app.log,--no-log-prefix app)
+
+db\:log\:copy:
+	$(call copy_logs,db.log,--no-log-prefix db)
+
+migrate\:log\:copy:
+	$(call copy_logs,migrate.log,--no-log-prefix migrate)
+
+snapshot\:log\:copy:
+	$(call copy_logs,snapshots.log,--no-log-prefix snapshots)
+
+# Local development
+.PHONY: run dev build-web
+
+run:
+	go run ./cmd/rest
+
 dev:
 	go tool air -c .air.toml
 
@@ -34,15 +109,11 @@ build-web:
 	npm --prefix web ci
 	npm --prefix web run build
 
-db-up:
-	$(compose) up -d --wait db
+# Tests and code checks
+.PHONY: test test-verbose test-postgres lint fmt
 
-db-down:
-	$(compose) down db
-
-migrate:
-	@if [ -n "$$DATABASE_URL" ]; then export GOOSE_DBSTRING="$$DATABASE_URL"; fi; \
-	GOOSE_DRIVER=postgres go tool goose -dir migrations/psql up
+test_db_compose := docker compose -f docker/compose.test.yml -p pmt-technical-test-$$$$
+go_packages := ./cmd/... ./internal/...
 
 test:
 	go test $(go_packages)

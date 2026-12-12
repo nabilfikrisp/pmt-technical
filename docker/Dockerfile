@@ -17,6 +17,18 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     go build -trimpath -o /out/rest ./cmd/rest
 
+FROM go-build AS snapshot-build
+COPY cmd/snapshot/ ./cmd/snapshot/
+COPY internal/ ./internal/
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go build -trimpath -o /out/snapshot ./cmd/snapshot
+
+FROM go-build AS supercronic-build
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    GOTOOLCHAIN=local go install github.com/aptible/supercronic@v0.2.51
+
 FROM go-build AS goose
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
@@ -32,6 +44,17 @@ COPY --from=goose /out/goose /app/goose
 COPY migrations/psql/ /app/migrations/
 ENTRYPOINT ["/app/goose", "-dir", "/app/migrations"]
 CMD ["up"]
+
+FROM runtime AS snapshots
+USER root
+RUN apk add --no-cache tzdata \
+    && mkdir -m 750 /app/snapshots \
+    && chown 65532:65532 /app/snapshots
+COPY --from=snapshot-build /out/snapshot /app/snapshot
+COPY --from=supercronic-build /go/bin/supercronic /app/supercronic
+COPY docker/cron/snapshot/full.crontab /app/snapshot.crontab
+USER 65532:65532
+ENTRYPOINT ["/app/supercronic", "-json", "-passthrough-logs", "/app/snapshot.crontab"]
 
 FROM runtime AS app
 COPY --from=backend /out/rest /app/rest

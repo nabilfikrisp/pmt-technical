@@ -9,6 +9,13 @@
 *.test
 /coverage.out
 /logs/
+/snapshots/
+/csv-snapshots/
+/compose.log
+/app.log
+/db.log
+/migrate.log
+/snapshots.log
 
 # Local environment configuration
 /.env

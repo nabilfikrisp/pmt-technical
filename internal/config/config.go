@@ -12,9 +12,10 @@ import (
 
 type (
 	Config struct {
-		App  app
-		HTTP http
-		PG   pg
+		App      app
+		HTTP     http
+		PG       pg
+		Snapshot snapshot
 	}
 
 	app struct {
@@ -34,6 +35,10 @@ type (
 		URL              string        `env:"DATABASE_URL"`
 		ConnectTimeout   time.Duration `env:"POSTGRES_CONNECT_TIMEOUT"   envDefault:"5s"`
 		StatementTimeout time.Duration `env:"POSTGRES_STATEMENT_TIMEOUT" envDefault:"5s"`
+	}
+
+	snapshot struct {
+		Dir string `env:"SNAPSHOT_DIR" envDefault:"snapshots"`
 	}
 )
 

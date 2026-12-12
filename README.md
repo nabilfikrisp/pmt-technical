@@ -1,45 +1,91 @@
 # PMT Technical
 
-## Questions
+Record subscriber usage in the web app or through the API, then export the stored records as a CSV snapshot.
 
-- [Q1: Subscriber Usage API](docs/q1.md)
+## Start the app
 
-## Run with Docker
+With Docker running and Docker Compose and Make installed, run this from the repo root.
 
 ```sh
 make up
 ```
 
-Open `http://localhost:8080`. Docker builds the frontend and Go server. Goose runs before the app starts and seeds a new database once. `make down` stops the stack and keeps the PostgreSQL volume.
+Open the [Usage page](http://localhost:8080/usages). A fresh database includes six subscribers and eight usage records. The same command starts the snapshot scheduler.
 
-Set `HTTP_PORT` in `.env` to change the Go listener port for both Docker and local development. Docker publishes that port by default. Set `APP_PORT` to publish a different host port.
+Use `make up PORT=<port>` to publish the app on any available host port. For example, run `make up PORT=3000` and open the [Usage page on port 3000](http://localhost:3000/usages). Use the same port in the other app and API URLs below.
 
-Run `make up RESET_DB=1` to delete the Compose PostgreSQL volume and start again with the initial seed data. This removes all data added to that database.
+## Record and check usage
 
-The API writes access and panic logs as JSON Lines to stdout. Docker's `local` driver stores and rotates them per container. Docker drops new entries when its non-blocking buffer fills, and removing the container removes its log history.
+1. In **Record usage**, enter `SUB03` for **Subscriber ID**, `5` for **Call minutes**, `2` for **SMS count**, and `100` for **Data usage (MB)**.
+2. Click **Save usage**. Look for **Usage saved for SUB03.**
+3. In **Usage records**, enter `SUB03` in **Filter by subscriber ID** and click **Apply filter**. Check for the new row with 5 minutes, 2 SMS, and 100 MB.
+
+To check the same result directly, open the [usage API response for SUB03](http://localhost:8080/api/usages?subscriberId=SUB03). The [subscriber directory](http://localhost:8080/subscribers) shows the available subscribers.
+
+## Generate and check a CSV
+
+Run a full export and copy the snapshots to your machine.
+
+```sh
+make snapshot:run-once
+make snapshot:csv:export
+```
+
+Open the file named in the `snapshot_saved` log entry inside the local `csv-snapshots/` folder. If you recorded the example above, look for `SUB03,5,2,100` at the start of a CSV row. By default, the scheduler exports all stored usage at 08:00, 12:00, and 15:00 Western Indonesia Time (WIB).
+
+- [Q1 API endpoints and curl examples](docs/q1.md)
+- [Q2 snapshot schedule, file format, and logs](docs/q2.md)
+
+## Run services separately
+
+| Command            | What it starts                               |
+| ------------------ | -------------------------------------------- |
+| `make app:up`      | Web app, API, and database dependencies      |
+| `make snapshot:up` | Snapshot scheduler and database dependencies |
+| `make db:up`       | PostgreSQL                                   |
+
+Use `make db:down` to stop and remove the PostgreSQL container while keeping its data volume.
+
+To check the API and its database connection, open the [health endpoint](http://localhost:8080/api/health) and look for `{"status":"ok"}`. To follow API logs, run the following command.
 
 ```sh
 docker compose -f docker/compose.yaml logs --tail=100 -f app
 ```
 
-Docker checks `GET /api/health`. It returns `200 OK` when PostgreSQL responds to a ping and `503 Service Unavailable` otherwise. Health checks are excluded from the access log.
+Run `make down` to stop the stack and keep both data volumes. Run `make up RESET_DB=1` to reset PostgreSQL and restore the seed data while keeping Docker snapshots.
+
+Run `make up PRUNE=1` for a clean Docker start. It deletes the project's PostgreSQL volume, snapshot volume, and container logs, then starts the full stack and reloads the seed data. Downloaded CSVs and log files stay in the repo.
+
+## Save logs to a file
+
+These commands save the current Docker logs under `logs/`.
+
+| Command                  | Output                                               |
+| ------------------------ | ---------------------------------------------------- |
+| `make log:copy`          | `logs/compose.log` with all services and their names |
+| `make app:log:copy`      | `logs/app.log`                                       |
+| `make db:log:copy`       | `logs/db.log`                                        |
+| `make migrate:log:copy`  | `logs/migrate.log`                                   |
+| `make snapshot:log:copy` | `logs/snapshots.log`                                 |
 
 ## Run locally
 
-Add the PostgreSQL settings to your local `.env`. Building the frontend requires Node.js 22.22 or newer. [Example settings](.env.example)
+Use Go for the API and Node.js 22.22 or newer to build the frontend. Add the PostgreSQL settings to your local `.env`. [Example settings](.env.example)
 
 ```sh
-make db-up
+make db:up
 make migrate
 make build-web
 make run
 ```
 
-Open `http://localhost:8080` for the frontend. The API is under `/api` on the same port. Skip `make build-web` for an API-only run.
+Open the [local app](http://localhost:8080/usages). The API is under `/api` on the same port. Skip `make build-web` for an API-only run.
 
-Use `make dev` for Go live reload. For frontend live reload, run `npm --prefix web run dev` while Go is running and open `http://localhost:5173`.
+Use `make dev` for Go live reload. For frontend live reload, run `npm --prefix web run dev` while Go is running and open the [frontend development server](http://localhost:5173).
+
+Set `HTTP_PORT` in `.env` to change the Go listener port. Set `APP_PORT` to publish a different port on the host when running Docker.
 
 ## Run tests
 
-- `make test` runs the use-case and server tests. The PostgreSQL-backed handler, repository, and statement timeout tests also run if you set `TEST_DATABASE_URL`.
-- `make test-postgres` starts a disposable PostgreSQL container and sets `TEST_DATABASE_URL` for the full suite. It runs with the race detector and disables the test cache. Handler and repository tests use separate schemas so they can run concurrently.
+- `make test` runs the Go tests. Set `TEST_DATABASE_URL` to include the PostgreSQL integration tests.
+- `make test-postgres` starts a disposable PostgreSQL container and runs the full Go suite with the race detector.

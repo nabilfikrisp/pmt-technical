@@ -1,0 +1,2 @@
+CRON_TZ=Asia/Jakarta
+0 8,12,15 * * * /app/snapshot

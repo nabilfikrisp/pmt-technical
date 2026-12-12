@@ -3,5 +3,7 @@
 **/.env.*
 bin/
 logs/
+snapshots/
+csv-snapshots/
 web/node_modules/
 web/dist/
