@@ -35,6 +35,7 @@ Open the file named in the `snapshot_saved` log entry inside the local `csv-snap
 
 - [Q1 API endpoints and curl examples](docs/q1.md)
 - [Q2 snapshot schedule, file format, and logs](docs/q2.md)
+- [Q3 SQL answers and expected results](docs/q3.md)
 
 ## Run services separately
 
@@ -45,6 +46,8 @@ Open the file named in the `snapshot_saved` log entry inside the local `csv-snap
 | `make db:up`       | PostgreSQL                                   |
 
 Use `make db:down` to stop and remove the PostgreSQL container while keeping its data volume.
+
+After `make up`, run `make db:psql` to open an interactive PostgreSQL shell with the sample data. Type `\q` to exit.
 
 To check the API and its database connection, open the [health endpoint](http://localhost:8080/api/health) and look for `{"status":"ok"}`. To follow API logs, run the following command.
 

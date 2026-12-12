@@ -37,13 +37,16 @@ app\:up:
 	$(compose) up --build --wait app
 
 # Database
-.PHONY: db\:up db\:down migrate
+.PHONY: db\:up db\:down db\:psql migrate
 
 db\:up:
 	$(compose) up -d --wait db
 
 db\:down:
 	$(compose) down db
+
+db\:psql:
+	$(compose) exec db sh -c 'exec psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 
 migrate:
 	@if [ -n "$$DATABASE_URL" ]; then export GOOSE_DBSTRING="$$DATABASE_URL"; fi; \

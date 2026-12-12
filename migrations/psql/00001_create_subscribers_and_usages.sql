@@ -1,6 +1,10 @@
 -- +goose Up
+CREATE SEQUENCE subscriber_id_seq;
+
 CREATE TABLE subscribers (
-    id TEXT COLLATE "C" PRIMARY KEY,
+    id TEXT COLLATE "C" PRIMARY KEY DEFAULT (
+        'SUB' || regexp_replace(nextval('subscriber_id_seq')::text, '^([0-9])$', E'0\\1')
+    ),
     name TEXT NOT NULL,
     plan TEXT NOT NULL CHECK (plan IN ('Basic', 'Premium', 'Family')),
     activation_date DATE NOT NULL
@@ -19,13 +23,17 @@ CREATE TABLE usages (
 
 CREATE INDEX usages_subscriber_id_id_idx ON usages (subscriber_id, id);
 
-INSERT INTO subscribers (id, name, plan, activation_date) VALUES
-    ('SUB01', 'Amir', 'Basic', '2023-01-12'),
-    ('SUB02', 'Sari', 'Premium', '2022-05-03'),
-    ('SUB03', 'Budi', 'Basic', '2024-09-20'),
-    ('SUB04', 'Dewi', 'Family', '2021-02-15'),
-    ('SUB05', 'Rian', 'Premium', '2023-08-08'),
-    ('SUB06', 'Nia', 'Basic', '2024-11-30');
+INSERT INTO subscribers (name, plan, activation_date)
+SELECT name, plan, activation_date
+FROM (VALUES
+    (1, 'Amir', 'Basic', DATE '2023-01-12'),
+    (2, 'Sari', 'Premium', DATE '2022-05-03'),
+    (3, 'Budi', 'Basic', DATE '2024-09-20'),
+    (4, 'Dewi', 'Family', DATE '2021-02-15'),
+    (5, 'Rian', 'Premium', DATE '2023-08-08'),
+    (6, 'Nia', 'Basic', DATE '2024-11-30')
+) AS seed (seed_order, name, plan, activation_date)
+ORDER BY seed_order;
 
 INSERT INTO usages (subscriber_id, call_minutes, sms_count, data_usage_mb, "timestamp") VALUES
     ('SUB01', 40, 10, 1500, '2025-08-01 08:00:00+00'),
@@ -40,3 +48,4 @@ INSERT INTO usages (subscriber_id, call_minutes, sms_count, data_usage_mb, "time
 -- +goose Down
 DROP TABLE usages;
 DROP TABLE subscribers;
+DROP SEQUENCE subscriber_id_seq;

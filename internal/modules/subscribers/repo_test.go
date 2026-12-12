@@ -59,4 +59,32 @@ func TestSubscriberRepository(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("generates subscriber IDs", func(t *testing.T) {
+		wantSeed := []string{"SUB01:Amir", "SUB02:Sari", "SUB03:Budi", "SUB04:Dewi", "SUB05:Rian", "SUB06:Nia"}
+		seed, _, err := repository.GetAll(t.Context(), 0, len(wantSeed))
+		if err != nil || !slices.EqualFunc(seed, wantSeed, func(subscriber subscribers.Subscriber, want string) bool {
+			return subscriber.ID+":"+subscriber.Name == want
+		}) {
+			t.Fatalf("seeded subscribers = %+v, want %v, err = %v", seed, wantSeed, err)
+		}
+
+		const insert = `
+			INSERT INTO subscribers (name, plan, activation_date)
+			VALUES ('Test subscriber', 'Basic', DATE '2024-01-01')
+			RETURNING id`
+		for _, want := range []string{"SUB07", "SUB08"} {
+			var id string
+			if err := pool.QueryRow(t.Context(), insert).Scan(&id); err != nil || id != want {
+				t.Fatalf("generated ID = %q, want %q, err = %v", id, want, err)
+			}
+		}
+		if _, err := pool.Exec(t.Context(), "SELECT setval('subscriber_id_seq', 99)"); err != nil {
+			t.Fatal(err)
+		}
+		var id string
+		if err := pool.QueryRow(t.Context(), insert).Scan(&id); err != nil || id != "SUB100" {
+			t.Fatalf("generated ID = %q, want SUB100, err = %v", id, err)
+		}
+	})
 }
