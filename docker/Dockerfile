@@ -19,10 +19,11 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 
 FROM go-build AS snapshot-build
 COPY cmd/snapshot/ ./cmd/snapshot/
+COPY cmd/snapshot-cleanup/ ./cmd/snapshot-cleanup/
 COPY internal/ ./internal/
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    go build -trimpath -o /out/snapshot ./cmd/snapshot
+    go build -trimpath -o /out/ ./cmd/snapshot ./cmd/snapshot-cleanup
 
 FROM go-build AS supercronic-build
 RUN --mount=type=cache,target=/go/pkg/mod \
@@ -50,7 +51,7 @@ USER root
 RUN apk add --no-cache tzdata \
     && mkdir -m 750 /app/snapshots \
     && chown 65532:65532 /app/snapshots
-COPY --from=snapshot-build /out/snapshot /app/snapshot
+COPY --from=snapshot-build /out/snapshot /out/snapshot-cleanup /app/
 COPY --from=supercronic-build /go/bin/supercronic /app/supercronic
 COPY docker/cron/snapshot/full.crontab /app/snapshot.crontab
 USER 65532:65532

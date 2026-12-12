@@ -1,2 +1,3 @@
 CRON_TZ=Asia/Jakarta
-10 * * * * * * /app/snapshot -slot=full
+*/10 * * * * * * /app/snapshot -slot=full
+*/30 * * * * * * /app/snapshot-cleanup

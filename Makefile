@@ -51,6 +51,7 @@ migrate:
 
 # Usage snapshots
 .PHONY: snapshot\:up snapshot\:stop snapshot\:run-once snapshot\:csv\:export
+.PHONY: snapshot\:cleanup\:run-once
 SLOT ?= full
 
 snapshot\:up:
@@ -61,6 +62,9 @@ snapshot\:stop:
 
 snapshot\:run-once:
 	$(compose) exec -T snapshots /app/snapshot -slot "$(SLOT)"
+
+snapshot\:cleanup\:run-once:
+	$(compose) exec -T snapshots /app/snapshot-cleanup
 
 snapshot\:csv\:export:
 	mkdir -p csv-snapshots
