@@ -1,0 +1,12 @@
+{
+  "name": "q4-jsdoc-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --allowJs --strict --noEmit 4.1-improvement.js",
+    "typecheck:correct": "tsc --allowJs --strict --noEmit correct.js"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

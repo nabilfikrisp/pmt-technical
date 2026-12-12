@@ -1,0 +1,12 @@
+{
+  "name": "q4-eslint-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint 5-improvement.js",
+    "lint:correct": "eslint correct.js"
+  },
+  "devDependencies": {
+    "eslint": "10.16.0"
+  }
+}

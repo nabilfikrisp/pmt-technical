@@ -1,0 +1,17 @@
+{
+  "name": "q4-combined-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint usage.ts usage.test.ts",
+    "typecheck": "tsc --strict --noEmit --module nodenext --target es2022 --allowImportingTsExtensions --types node usage.ts usage.test.ts",
+    "test": "node --test usage.test.ts",
+    "check": "npm run lint && npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@typescript-eslint/parser": "8.75.0",
+    "eslint": "10.16.0",
+    "typescript": "6.0.3"
+  }
+}

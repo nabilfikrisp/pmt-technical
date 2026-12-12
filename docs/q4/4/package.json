@@ -1,0 +1,11 @@
+{
+  "name": "q4-typescript-demo",
+  "private": true,
+  "scripts": {
+    "build": "tsc --strict --noEmit 4-improvement.ts",
+    "build:correct": "tsc --strict --noEmit correct.ts"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}
