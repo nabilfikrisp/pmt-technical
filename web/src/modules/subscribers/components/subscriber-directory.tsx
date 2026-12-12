@@ -81,6 +81,18 @@ export function SubscriberDirectory({
 }) {
   return (
     <Panel aria-label="Subscriber directory">
+      <div className="flex justify-end px-panel-gutter py-4">
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          aria-label="Reload subscribers"
+          disabled={result.isFetching}
+          onClick={() => void result.refetch({ cancelRefetch: false })}
+        >
+          Reload
+        </Button>
+      </div>
       {result.isError && (
         <ListError
           title="Couldn’t load subscribers"

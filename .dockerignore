@@ -2,6 +2,7 @@
 **/.env
 **/.env.*
 bin/
+docs/
 logs/
 snapshots/
 csv-snapshots/

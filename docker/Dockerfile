@@ -5,35 +5,37 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 COPY web/ ./
 RUN npm run build
 
-FROM golang:1.27.3 AS go-build
+FROM golang:1.27.3-alpine3.24 AS go-build
 WORKDIR /src
-COPY go.mod go.sum ./
 ENV CGO_ENABLED=0
 
-FROM go-build AS backend
-COPY cmd/ ./cmd/
+FROM go-build AS go-module
+COPY go.mod go.sum ./
+
+FROM go-module AS backend
+COPY cmd/rest/ ./cmd/rest/
 COPY internal/ ./internal/
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    go build -trimpath -o /out/rest ./cmd/rest
+    go build -trimpath -ldflags="-s -w" -o /out/rest ./cmd/rest
 
-FROM go-build AS snapshot-build
+FROM go-module AS snapshot-build
 COPY cmd/snapshot/ ./cmd/snapshot/
 COPY cmd/snapshot-cleanup/ ./cmd/snapshot-cleanup/
 COPY internal/ ./internal/
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    go build -trimpath -o /out/ ./cmd/snapshot ./cmd/snapshot-cleanup
+    go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/snapshot ./cmd/snapshot-cleanup
 
 FROM go-build AS supercronic-build
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    GOTOOLCHAIN=local go install github.com/aptible/supercronic@v0.2.51
+    GOTOOLCHAIN=local go install -trimpath -ldflags="-s -w" github.com/aptible/supercronic@v0.2.51
 
-FROM go-build AS goose
+FROM go-module AS goose
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    go build -trimpath -tags "no_clickhouse no_libsql no_mssql no_mysql no_sqlite3 no_vertica no_ydb" \
+    go build -trimpath -ldflags="-s -w" -tags "no_clickhouse no_libsql no_mssql no_sqlite3 no_vertica no_ydb" \
     -o /out/goose github.com/pressly/goose/v3/cmd/goose
 
 FROM alpine:3.24 AS runtime

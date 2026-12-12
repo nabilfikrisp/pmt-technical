@@ -35,7 +35,19 @@ export function UsageRecords({
         >
           Usage records
         </h2>
-        <UsageFilter applied={filter} onApply={onFilterChange} />
+        <div className="flex max-w-full min-w-0 flex-wrap items-end gap-2 sm:justify-end">
+          <UsageFilter applied={filter} onApply={onFilterChange} />
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            aria-label="Reload usage records"
+            disabled={result.isFetching}
+            onClick={() => void result.refetch({ cancelRefetch: false })}
+          >
+            Reload
+          </Button>
+        </div>
       </div>
       {result.isError && (
         <ListError
